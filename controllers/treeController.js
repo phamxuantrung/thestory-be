@@ -881,6 +881,21 @@ const plantTree = async (req, res) => {
     tree.witherReason = null;
     tree.dailyExp = 0;
 
+    // Fix bug: Nếu cây cũ đạt cấp tối đa và bị bỏ đói vài ngày (không bị gãy chuỗi do rule maxLevel),
+    // thì khi trồng cây mới (level 1), lastStreakUpdateAt quá cũ sẽ làm gãy chuỗi ngay lập tức.
+    // Xử lý: Kéo lastStreakUpdateAt lên ngày hôm qua để người dùng nối tiếp chuỗi.
+    if (tree.streak > 0 && tree.lastStreakUpdateAt) {
+      const yesterday = new Date(now);
+      yesterday.setDate(yesterday.getDate() - 1);
+      
+      const isToday = isSameDay(tree.lastStreakUpdateAt, now);
+      const isYest = isSameDay(tree.lastStreakUpdateAt, yesterday);
+      
+      if (!isToday && !isYest) {
+        tree.lastStreakUpdateAt = yesterday;
+      }
+    }
+
     // reset interactions
     tree.userInteractions = tree.users.map(u => ({
       user: u,
