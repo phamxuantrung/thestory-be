@@ -106,6 +106,10 @@ const userSchema = new mongoose.Schema(
     unlockedSkins: [{
       type: String
     }],
+    unreadMemoriesCount: {
+      type: Number,
+      default: 0
+    },
   },
   { timestamps: true }
 );

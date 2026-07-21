@@ -1,4 +1,5 @@
 const Memory = require('../models/Memory');
+const User = require('../models/User');
 const path = require('path');
 const fs = require('fs');
 
@@ -96,6 +97,11 @@ const createMemory = async (req, res) => {
       'createdBy',
       'displayName gender avatar'
     );
+
+    const currentUser = await User.findById(req.user.id);
+    if (currentUser && currentUser.partnerId) {
+      await User.findByIdAndUpdate(currentUser.partnerId, { $inc: { unreadMemoriesCount: 1 } });
+    }
 
     res.status(201).json({
       success: true,
@@ -207,4 +213,33 @@ const toggleLike = async (req, res) => {
   }
 };
 
-module.exports = { getMemories, getMemoryById, createMemory, updateMemory, deleteMemory, toggleLike };
+// GET /api/memories/unread-count
+const getUnreadMemoriesCount = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    res.status(200).json({ success: true, count: user?.unreadMemoriesCount || 0 });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Lỗi server' });
+  }
+};
+
+// POST /api/memories/mark-read
+const markMemoriesAsRead = async (req, res) => {
+  try {
+    await User.findByIdAndUpdate(req.user.id, { unreadMemoriesCount: 0 });
+    res.status(200).json({ success: true, message: 'Đã đánh dấu xem' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Lỗi server' });
+  }
+};
+
+module.exports = { 
+  getMemories, 
+  getMemoryById, 
+  createMemory, 
+  updateMemory, 
+  deleteMemory, 
+  toggleLike,
+  getUnreadMemoriesCount,
+  markMemoriesAsRead
+};

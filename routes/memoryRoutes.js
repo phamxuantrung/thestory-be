@@ -10,6 +10,8 @@ const {
   updateMemory,
   deleteMemory,
   toggleLike,
+  getUnreadMemoriesCount,
+  markMemoriesAsRead,
 } = require('../controllers/memoryController');
 
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
@@ -35,6 +37,8 @@ const upload = multer({
 });
 
 router.get('/', protect, getMemories);
+router.get('/unread-count', protect, getUnreadMemoriesCount);
+router.post('/mark-read', protect, markMemoriesAsRead);
 router.get('/:id', protect, getMemoryById);
 router.post('/', protect, upload.array('images', 10), createMemory);
 router.put('/:id', protect, updateMemory);
