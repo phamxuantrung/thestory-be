@@ -120,7 +120,7 @@ const evaluateTreeState = async (tree, io) => {
 
   const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-  if (tree.level < getMaxLevel(tree.treeType) && tree.streak > 0 && tree.lastStreakUpdateAt && !isSameDay(tree.lastStreakUpdateAt, now) && !isSameDay(tree.lastStreakUpdateAt, yesterday)) {
+  if (tree.streak > 0 && tree.lastStreakUpdateAt && !isSameDay(tree.lastStreakUpdateAt, now) && !isSameDay(tree.lastStreakUpdateAt, yesterday)) {
     if (!tree.isStreakBroken) {
       tree.isStreakBroken = true;
       const brokenDate = new Date(tree.lastStreakUpdateAt);

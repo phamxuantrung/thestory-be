@@ -121,6 +121,17 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Memory bị xóa — notify partner
+  socket.on('memory:deleted', async (data) => {
+    const user = await User.findById(data.createdBy).populate('partnerId', '_id unreadMemoriesCount');
+    if (user && user.partnerId) {
+      if (user.partnerId.unreadMemoriesCount > 0) {
+        await User.findByIdAndUpdate(user.partnerId._id, { $inc: { unreadMemoriesCount: -1 } });
+      }
+      io.to(user.partnerId._id.toString()).emit('memory:deleted', data);
+    }
+  });
+
   // Tree update — notify partner
   socket.on('tree:update', async () => {
     const user = await User.findById(socket.userId).populate('partnerId', '_id');

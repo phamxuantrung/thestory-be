@@ -9,9 +9,16 @@ async function run() {
     // Generate apple-touch-icon with white background instead of pink
     await sharp(inputFile)
       .trim()
-      .resize(180, 180, { 
+      .resize(150, 150, { 
         fit: 'contain', 
         background: { r: 255, g: 255, b: 255, alpha: 1 } 
+      })
+      .extend({
+        top: 15,
+        bottom: 15,
+        left: 15,
+        right: 15,
+        background: { r: 255, g: 255, b: 255, alpha: 1 }
       })
       .flatten({ background: { r: 255, g: 255, b: 255 } })
       .toFile(path.join(outDir, 'apple-touch-icon.png'));

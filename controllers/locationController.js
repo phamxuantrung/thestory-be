@@ -36,9 +36,11 @@ const addLocation = async (req, res) => {
 // GET /api/locations — Lấy danh sách địa điểm của cặp đôi
 const getLocations = async (req, res) => {
   try {
-    const partner = req.user.partnerId ? await User.findById(req.user.partnerId) : null;
+    const currentUser = await User.findById(req.user.id);
     const usersToFetch = [req.user.id];
-    if (partner) usersToFetch.push(partner._id);
+    if (currentUser && currentUser.partnerId) {
+      usersToFetch.push(currentUser.partnerId);
+    }
 
     const locations = await LoveLocation.find({ user: { $in: usersToFetch } })
       .populate('user', 'displayName avatar')

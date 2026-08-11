@@ -17,7 +17,8 @@ const {
   setDefenseTeam,
   getCombatHistory,
   buySkin,
-  equipSkin
+  equipSkin,
+  gachaEvent
 } = require('../controllers/petController');
 
 router.get('/', protect, getPets);
@@ -29,6 +30,7 @@ router.post('/buy', protect, buyPet);
 router.post('/buy-food', protect, buyFood);
 router.post('/buy-item', protect, buyItem);
 router.post('/buy-skin', protect, buySkin);
+router.post('/gacha', protect, gachaEvent);
 router.put('/:id/name', protect, renamePet);
 router.post('/:id/care', protect, carePet);
 router.post('/:id/equip-skin', protect, equipSkin);

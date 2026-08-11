@@ -217,7 +217,7 @@ const toggleLike = async (req, res) => {
 const getUnreadMemoriesCount = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-    res.status(200).json({ success: true, count: user?.unreadMemoriesCount || 0 });
+    res.status(200).json({ success: true, message: 'OK', data: { count: user?.unreadMemoriesCount || 0 } });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Lỗi server' });
   }

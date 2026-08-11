@@ -110,6 +110,18 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    amuletDurability: {
+      type: Number,
+      default: 0
+    },
+    gachaPity: {
+      type: Number,
+      default: 0
+    },
+    lastFreeGachaDate: {
+      type: String,
+      default: ''
+    }
   },
   { timestamps: true }
 );

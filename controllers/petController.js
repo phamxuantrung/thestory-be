@@ -256,7 +256,7 @@ const carePet = async (req, res) => {
       if (pet.care.lastBathed && (now - new Date(pet.care.lastBathed).getTime()) < 14400000) {
         return res.status(400).json({ success: false, message: 'Thú cưng vừa mới tắm xong mà!' });
       }
-      updated.cleanliness = clamp(current.cleanliness + 40, pet.care.maxCleanliness || 100);
+      updated.cleanliness = pet.care.maxCleanliness || 100;
       updated.lastBathed = new Date(now);
     } else if (type === "heal") {
       if (!pet.isSick) {
@@ -395,19 +395,30 @@ const collectExpedition = async (req, res) => {
     const h = dest ? dest.durationHours : 2;
     const speciesDef = SPECIES.find(s => s.id === pet.speciesId);
 
+    let savedByAmulet = false;
+    
     // Xử lý tử vong
     if (dest && speciesDef) {
       const baseDanger = dest.baseDanger || 0;
       const fragility = speciesDef.fragility || 1.0;
-      const deathChance = Math.max(0, (baseDanger * fragility * (1 - pet.level * 0.05)) / 2);
+      // Tăng tỷ lệ tử vong (bỏ / 2)
+      const deathChance = Math.max(0, (baseDanger * fragility * (1 - pet.level * 0.05)));
       if (Math.random() < deathChance) {
-        await Pet.findByIdAndDelete(pet._id);
         const user = await User.findById(req.user.id);
-        if (user.defenseTeam) {
-          user.defenseTeam = user.defenseTeam.filter(id => id.toString() !== pet._id.toString());
+        
+        if (user.amuletDurability > 0) {
+          user.amuletDurability -= 1;
           await user.save();
+          savedByAmulet = true;
+          pet.isSick = true;
+        } else {
+          await Pet.findByIdAndDelete(pet._id);
+          if (user.defenseTeam) {
+            user.defenseTeam = user.defenseTeam.filter(id => id.toString() !== pet._id.toString());
+            await user.save();
+          }
+          return res.status(200).json({ success: true, dead: true, petName: pet.name });
         }
-        return res.status(200).json({ success: true, dead: true, petName: pet.name });
       }
     }
     
@@ -433,7 +444,7 @@ const collectExpedition = async (req, res) => {
     pet.expeditionStart = null;
     pet.expeditionEnd = null;
     pet.pending = null;
-    pet.care = careAfterTrip;
+    pet.care = { ...pet.care, ...careAfterTrip };
     
     if (Math.random() < 0.15) {
       pet.isSick = true;
@@ -463,7 +474,7 @@ const collectExpedition = async (req, res) => {
     
     await user.save();
 
-    res.status(200).json({ success: true, pet, heart: user.heart, reward, leveled, foundFoods, petFoods: user.petFoods });
+    res.status(200).json({ success: true, pet, heart: user.heart, reward, leveled, foundFoods, petFoods: user.petFoods, savedByAmulet, amuletDurability: user.amuletDurability });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Lỗi server' });
   }
@@ -620,16 +631,19 @@ const combatPets = async (req, res) => {
     let teamB = [];
     if (partner.defenseTeam && partner.defenseTeam.length > 0) {
        for (let p of partner.defenseTeam) {
-         if (p && p._id && isCombatReady(p, now)) teamB.push(p);
+         if (p && p._id) teamB.push(p);
        }
     }
     
     if (teamB.length === 0) {
-       // Tự động lấy tối đa 5 bé có stat tổng cao nhất và đang rảnh rỗi, không ốm
-       let idlePartnerPets = partnerPetsAll.filter(p => isCombatReady(p, now));
-       idlePartnerPets.sort((a,b) => (b.stats.str+b.stats.agi+b.stats.int+b.stats.luk) - (a.stats.str+a.stats.agi+a.stats.int+a.stats.luk));
-       teamB = idlePartnerPets.slice(0, 5);
+       // Tự động lấy các bé có stat tổng cao nhất (không xét trạng thái)
+       let allPartnerPets = [...partnerPetsAll];
+       allPartnerPets.sort((a,b) => (b.stats.str+b.stats.agi+b.stats.int+b.stats.luk) - (a.stats.str+a.stats.agi+a.stats.int+a.stats.luk));
+       teamB = allPartnerPets;
     }
+
+    // Số lượng thú phòng thủ bằng số lượng quân thú tấn công
+    teamB = teamB.slice(0, teamA.length);
 
     if (teamB.length === 0) {
       // Allow instant win if no pets are available to defend
@@ -668,10 +682,13 @@ const combatPets = async (req, res) => {
     // Trừ điểm Care của Team A trước
     for (let p of stateA) {
       const care = getCurrentCare(p.originalDoc, now);
-      p.originalDoc.care = care;
-      p.originalDoc.care.happiness = Math.max(0, p.originalDoc.care.happiness - 20);
-      p.originalDoc.care.fullness = Math.max(0, p.originalDoc.care.fullness - 15);
-      p.originalDoc.care.lastUpdate = new Date(now);
+      p.originalDoc.care = {
+        ...p.originalDoc.care,
+        ...care,
+        happiness: Math.max(0, care.happiness - 20),
+        fullness: Math.max(0, care.fullness - 15),
+        lastUpdate: new Date(now)
+      };
     }
 
     // Vòng lặp combat
@@ -861,10 +878,12 @@ const buyItem = async (req, res) => {
       }
       const additionalMs = itemDef.durationDays * 24 * 60 * 60 * 1000;
       user.shieldUntil = new Date(now + additionalMs);
+    } else if (itemDef.type === 'amulet') {
+      user.amuletDurability = (user.amuletDurability || 0) + itemDef.uses;
     }
 
     await user.save();
-    res.status(200).json({ success: true, message: `Mua ${itemDef.name} thành công!`, heart: user.heart, shieldUntil: user.shieldUntil });
+    res.status(200).json({ success: true, message: `Mua ${itemDef.name} thành công!`, heart: user.heart, shieldUntil: user.shieldUntil, amuletDurability: user.amuletDurability });
   } catch (error) {
     console.error('buyItem error:', error);
     res.status(500).json({ success: false, message: 'Lỗi server' });
@@ -931,6 +950,108 @@ const equipSkin = async (req, res) => {
   }
 };
 
+const gachaEvent = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "Không tìm thấy user" });
+
+    const GACHA_COST = 200;
+    const vnDate = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    let isFree = false;
+    if (user.lastFreeGachaDate !== vnDate) {
+      isFree = true;
+    }
+
+    if (!isFree && user.heart < GACHA_COST) {
+      return res.status(400).json({ message: "Không đủ Heart!" });
+    }
+
+    if (isFree) {
+      user.lastFreeGachaDate = vnDate;
+    } else {
+      user.heart -= GACHA_COST;
+    }
+    user.gachaPity = (user.gachaPity || 0) + 1;
+
+    let slotIndex = 7;
+    let reward = null;
+
+    const isPity = user.gachaPity >= 15;
+    const rand = Math.random();
+
+    // Probabilities:
+    // Slot 0 (Princess): 5%
+    // Slot 1 (Apple): 20%
+    // Slot 2 (Cake): 15%
+    // Slot 3 (Candy): 20%
+    // Slot 4 (Fish): 15%
+    // Slot 5 (100 Heart): 10%
+    // Slot 6 (500 Heart): 5%
+    // Slot 7 (Miss): 10%
+
+    if (isPity || rand < 0.05) {
+      slotIndex = 0;
+      const rareSkinId = "panda_princess";
+      if (!user.unlockedSkins) user.unlockedSkins = [];
+      if (user.unlockedSkins.includes(rareSkinId)) {
+        user.heart += 500;
+        reward = { type: 'heart', amount: 500, message: 'Bạn đã có trang phục này, nhận lại 500 Heart!' };
+      } else {
+        user.unlockedSkins.push(rareSkinId);
+        reward = { type: 'skin', skinId: rareSkinId, message: 'Trúng thưởng Gấu Trúc Công Chúa!' };
+      }
+      user.gachaPity = 0; // Reset
+    } else if (rand < 0.25) { // 20%
+      slotIndex = 1;
+      const f = user.petFoods.find(x => x.foodId === "apple");
+      if (f) f.quantity += 1; else user.petFoods.push({ foodId: "apple", quantity: 1 });
+      reward = { type: 'food', foodId: "apple", amount: 1, message: 'Trúng 1 Táo Ngọt' };
+    } else if (rand < 0.40) { // 15%
+      slotIndex = 2;
+      const f = user.petFoods.find(x => x.foodId === "cake");
+      if (f) f.quantity += 1; else user.petFoods.push({ foodId: "cake", quantity: 1 });
+      reward = { type: 'food', foodId: "cake", amount: 1, message: 'Trúng 1 Bánh Kem' };
+    } else if (rand < 0.60) { // 20%
+      slotIndex = 3;
+      const f = user.petFoods.find(x => x.foodId === "candy");
+      if (f) f.quantity += 1; else user.petFoods.push({ foodId: "candy", quantity: 1 });
+      reward = { type: 'food', foodId: "candy", amount: 1, message: 'Trúng 1 Kẹo Bảy Màu' };
+    } else if (rand < 0.75) { // 15%
+      slotIndex = 4;
+      const f = user.petFoods.find(x => x.foodId === "fish");
+      if (f) f.quantity += 1; else user.petFoods.push({ foodId: "fish", quantity: 1 });
+      reward = { type: 'food', foodId: "fish", amount: 1, message: 'Trúng 1 Cá Hồi Tươi' };
+    } else if (rand < 0.85) { // 10%
+      slotIndex = 5;
+      user.heart += 100;
+      reward = { type: 'heart', amount: 100, message: 'Trúng 100 Heart' };
+    } else if (rand < 0.90) { // 5%
+      slotIndex = 6;
+      user.heart += 200;
+      reward = { type: 'heart', amount: 200, message: 'Trúng 200 Heart' };
+    } else { // 10%
+      slotIndex = 7;
+      reward = { type: 'miss', message: 'Chúc bạn may mắn lần sau!' };
+    }
+
+    await user.save();
+
+    res.json({
+      success: true,
+      reward,
+      slotIndex,
+      heart: user.heart,
+      gachaPity: user.gachaPity,
+      lastFreeGachaDate: user.lastFreeGachaDate,
+      petFoods: user.petFoods,
+      unlockedSkins: user.unlockedSkins
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Lỗi vòng quay" });
+  }
+};
+
 module.exports = {
   getPets,
   buyPet,
@@ -947,5 +1068,6 @@ module.exports = {
   setDefenseTeam,
   getCombatHistory,
   buySkin,
-  equipSkin
+  equipSkin,
+  gachaEvent
 };

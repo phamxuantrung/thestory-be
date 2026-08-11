@@ -36,17 +36,17 @@ const FOODS = [
 const DESTINATIONS = [
   {
     id: "moss", name: "Rừng Rêu Xanh", emoji: "🌿", color: "#7fd8a6",
-    durationHours: 2, rewardMin: 10, rewardMax: 20, statRec: 10, baseDanger: 0.05,
+    durationHours: 2, rewardMin: 10, rewardMax: 20, statRec: 10, baseDanger: 0.10,
     desc: "Khu rừng cổ tích ngập nắng. Lý tưởng để các bé cưng bắt đầu hành trình.",
   },
   {
     id: "cave", name: "Hang Động Pha Lê", emoji: "🔮", color: "#8f6fff",
-    durationHours: 4, rewardMin: 25, rewardMax: 45, statRec: 30, baseDanger: 0.15,
+    durationHours: 4, rewardMin: 25, rewardMax: 45, statRec: 30, baseDanger: 0.30,
     desc: "Hang động lấp lánh đá quý. Cần chút bản lĩnh trong bóng tối.",
   },
   {
     id: "peak", name: "Đỉnh Núi Mây Tía", emoji: "⛰️", color: "#f2b155",
-    durationHours: 8, rewardMin: 60, rewardMax: 100, statRec: 60, baseDanger: 0.30,
+    durationHours: 8, rewardMin: 60, rewardMax: 100, statRec: 60, baseDanger: 0.60,
     desc: "Đỉnh núi huyền thoại. Chỉ dành cho thú cưng dày dạn kinh nghiệm.",
   },
 ];
@@ -55,13 +55,15 @@ const MAX_PETS = 5;
 
 const ITEMS = [
   { id: "shield_1", name: "Khiên Đồng (x1)", emoji: "🛡️", price: 50, type: "shield", durationDays: 1, desc: "Bảo vệ Vườn khỏi bị tấn công trong 1 ngày" },
-  { id: "shield_3", name: "Khiên Vàng (x3)", emoji: "🔰", price: 120, type: "shield", durationDays: 3, desc: "Bảo vệ Vườn khỏi bị tấn công trong 3 ngày" }
+  { id: "shield_3", name: "Khiên Vàng (x3)", emoji: "🔰", price: 120, type: "shield", durationDays: 3, desc: "Bảo vệ Vườn khỏi bị tấn công trong 3 ngày" },
+  { id: "amulet_protect", name: "Bùa Hộ Mệnh", emoji: "📿", price: 200, type: "amulet", uses: 3, desc: "Bảo vệ thú cưng khỏi cái chết khi thám hiểm. Độ bền: 3 mạng." }
 ];
 
 const PET_SKINS = [
   { id: "panda_king", speciesId: "panda", name: "Gấu trúc Hoàng Đế", price: 150 },
   { id: "panda_strawberry", speciesId: "panda", name: "Gấu trúc Dâu Tây", price: 100 },
   { id: "panda_wizard", speciesId: "panda", name: "Gấu trúc Phù Thủy", price: 100 },
+  { id: "panda_princess", speciesId: "panda", name: "Gấu trúc Công Chúa", price: 2000, isGacha: true },
   { id: "cat_vampire", speciesId: "cat", name: "Mèo Bóng Đêm", price: 150 },
   { id: "cat_kimono_dark", speciesId: "cat", name: "Mèo Kimono Đen", price: 100 },
   { id: "cat_princess", speciesId: "cat", name: "Mèo Công Chúa", price: 120 },
